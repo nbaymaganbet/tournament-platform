@@ -1,6 +1,6 @@
 "use client";
 import {availableDivisions,categoryLabel,divisionNames} from "@/lib/tournament-divisions";
-import {useEffect,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import Link from "@/components/pending-link";
 import BracketFilters,{emptyBracketFilter,filterCategories,matchesAthleteFilter} from "./bracket-filters";
 import BracketView from "./bracket-view";
@@ -8,14 +8,14 @@ import BracketShare from "./bracket-share";
 import {categoryDone,compareBracketCategories,projectSchedule,nextMatchIds,type EventData} from "@/lib/event-brackets";
 export default function PublicEventList({id,title,data,kk,mode,categoryId}:{id:string;title:string;data:EventData;kk:boolean;mode:"participants"|"brackets";categoryId?:string}){
  const [filter,setFilter]=useState(emptyBracketFilter),[pending,setPending]=useState<Record<string,boolean>>({}),[now,setNow]=useState(()=>Date.now());
- useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(timer)},[]);
+ useEffect(()=>{if(mode!=="brackets")return;const timer=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(timer)},[mode]);
  const [division,setDivision]=useState("");
  const divisions=availableDivisions(data.categories.map(category=>category.division??""));
  const divisionCategories=data.categories.filter(category=>!division||category.division===division);
  if(mode==="brackets")divisionCategories.sort(compareBracketCategories);
  const categoryChoices=divisionCategories.map(category=>({...category,name:categoryLabel(category.name,category.division)}));
- const matches=projectSchedule(data.matches,data.bout_minutes,data.bout_interval_minutes,data.athlete_rest_minutes,now);
- const next=nextMatchIds(matches);
+ const matches=useMemo(()=>projectSchedule(data.matches,data.bout_minutes,data.bout_interval_minutes,data.athlete_rest_minutes,now),[data.matches,data.bout_minutes,data.bout_interval_minutes,data.athlete_rest_minutes,now]);
+ const next=useMemo(()=>nextMatchIds(matches),[matches]);
  const categories=filterCategories(categoryChoices,data.participants,filter).filter(c=>!categoryId||c.id===categoryId);
  const showParticipantCount=mode==="participants"&&!categoryId;
  const hasCategoryFilter=!!(division||filter.category);

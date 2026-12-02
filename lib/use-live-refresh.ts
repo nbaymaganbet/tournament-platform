@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 
 // RLS remains responsible for which row events a client may receive.
-export function useLiveRefresh(tournamentId: string | undefined, tables: string, refresh: () => void | Promise<void>, paused = false, fallbackMs = 0) {
+export function useLiveRefresh(tournamentId: string | undefined, tables: string, refresh: () => void | Promise<void>, paused = false, fallbackMs = 0, debounceMs = 300, spreadFallback = false) {
   const current = useRef({ refresh, paused });
   current.current = { refresh, paused };
   useEffect(() => {
@@ -32,7 +32,7 @@ export function useLiveRefresh(tournamentId: string | undefined, tables: string,
     function schedule() {
       queued = true;
       // A burst gets one refresh; continuous events cannot postpone it forever.
-      if (!timer && !running) timer = setTimeout(flush, 300);
+      if (!timer && !running) timer = setTimeout(flush, debounceMs);
     }
     const channel = s.channel(`live-${tournamentId ?? "all"}-${Math.random().toString(36).slice(2)}`);
     for (const table of tables.split(",")) {
@@ -40,7 +40,13 @@ export function useLiveRefresh(tournamentId: string | undefined, tables: string,
         : tournamentId && ["match_scoreboards", "registrations", "categories", "mats", "matches", "results", "tournament_members"].includes(table) ? `tournament_id=eq.${tournamentId}` : undefined;
       channel.on("postgres_changes", { event: "*", schema: "public", table, ...(filter ? { filter } : {}) }, schedule);
     }
-    const fallback = fallbackMs ? setInterval(visibleFallback, fallbackMs) : undefined;
+    // Spread periodic requests across clients instead of synchronizing a crowd.
+    let fallback: ReturnType<typeof setInterval> | undefined;
+    const fallbackStart = fallbackMs && spreadFallback ? setTimeout(() => {
+      visibleFallback();
+      fallback = setInterval(visibleFallback, fallbackMs);
+    }, Math.random() * fallbackMs) : undefined;
+    if (fallbackMs && !spreadFallback) fallback = setInterval(visibleFallback, fallbackMs);
     function visibleFallback() { if (document.visibilityState !== "hidden") schedule(); }
     channel.subscribe(status => { if (status === "SUBSCRIBED") schedule(); });
     const visible = () => { if (document.visibilityState !== "hidden") schedule(); };
@@ -52,13 +58,14 @@ export function useLiveRefresh(tournamentId: string | undefined, tables: string,
       disposed = true;
       if (timer) clearTimeout(timer);
       if (fallback) clearInterval(fallback);
+      if (fallbackStart) clearTimeout(fallbackStart);
       window.removeEventListener("online", schedule);
       window.removeEventListener("focus", visible);
       window.removeEventListener("tp-action-finished", schedule);
       document.removeEventListener("visibilitychange", visible);
       void s.removeChannel(channel);
     };
-  }, [tournamentId, tables, fallbackMs]);
+  }, [tournamentId, tables, fallbackMs, debounceMs, spreadFallback]);
 }
 
 export function useLiveReload(reload: () => void | Promise<void>) {

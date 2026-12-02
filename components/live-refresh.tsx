@@ -10,9 +10,12 @@ export default function LiveRefresh({ tournamentId, tables = workingTables }: { 
   const router = useRouter();
   const pathname = usePathname();
   const [pending, startTransition] = useTransition();
+  const isPublic = pathname.startsWith("/tournaments/");
+  const fallbackMs = pathname.endsWith("/team") ? 15000 : isPublic
+    ? (pathname.includes("/brackets") ? 15000 : 30000) : 0;
   useLiveRefresh(tournamentId, pathname.endsWith("/settings") ? "" : tables, () => {
     startTransition(() => router.refresh());
     window.dispatchEvent(new Event("tp-live-refresh"));
-  }, pending, pathname.endsWith("/team")||pathname.startsWith("/tournaments/") ? 15000 : 0);
+  }, pending, fallbackMs, isPublic ? 1000 : 300, isPublic);
   return null;
 }

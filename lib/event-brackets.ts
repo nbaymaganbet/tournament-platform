@@ -34,20 +34,24 @@ export function projectSchedule<T extends EventMatch>(matches:T[],duration=5,gap
    || (a.scheduled_order??Infinity)-(b.scheduled_order??Infinity)
  );
  const queue=result.filter(m=>m.status!=="completed"&&m.status!=="cancelled").sort(position);
+ const dependencies = new Map(queue.map(m => {
+  const edges = result.flatMap(previous => {
+   if(previous.id===m.id||previous.status==="cancelled")return [];
+   const earlier=previous.status==="completed"||previous.status==="running"||position(previous,m)<0;
+   const sameMat=earlier&&previous.mat_id===m.mat_id;
+   const feeder=previous.next_match_id===m.id||previous.loser_next_match_id===m.id;
+   const athlete=earlier&&[m.participant_a_id,m.participant_b_id].some(id=>id&&(id===previous.participant_a_id||id===previous.participant_b_id));
+   return sameMat||feeder||athlete ? [{previous, delay:Math.max(sameMat?gap:0,feeder||athlete?rest:0)*60000}] : [];
+  });
+  return [m.id,edges] as const;
+ }));
  for(const m of queue)if(m.status!=="running"&&m.approximate_time)m.approximate_time=new Date(Math.max(now,stamp(m.approximate_time))).toISOString();
  for(let pass=0;pass<=queue.length;pass++){
   let changed=false;
   for(const m of queue){
    if(m.status==="running"||!m.approximate_time||!m.mat_id)continue;
    let start=stamp(m.approximate_time);
-   for(const previous of result){
-    if(previous.id===m.id||previous.status==="cancelled")continue;
-    const earlier=previous.status==="completed"||previous.status==="running"||position(previous,m)<0;
-    const sameMat=earlier&&previous.mat_id===m.mat_id;
-    const feeder=previous.next_match_id===m.id||previous.loser_next_match_id===m.id;
-    const athlete=earlier&&[m.participant_a_id,m.participant_b_id].some(id=>id&&(id===previous.participant_a_id||id===previous.participant_b_id));
-    if(sameMat||feeder||athlete)start=Math.max(start,end(previous)+Math.max(sameMat?gap:0,feeder||athlete?rest:0)*60000);
-   }
+   for(const {previous,delay} of dependencies.get(m.id)??[])start=Math.max(start,end(previous)+delay);
    if(start>stamp(m.approximate_time)){m.approximate_time=new Date(start).toISOString();changed=true;}
   }
   if(!changed)break;

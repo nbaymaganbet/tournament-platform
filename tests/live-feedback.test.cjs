@@ -75,6 +75,58 @@ test('live refresh is read-only and the original realtime migration only enables
  const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261031174622_enable_working_list_realtime.sql'),'utf8');assert.doesNotMatch(migration,/\b(insert|update|delete|truncate|drop|grant|revoke)\b/i);assert.match(migration,/alter publication supabase_realtime add table/);
 });
 
+test('concurrent anonymous public reads share a request without mixing tournaments or caching errors',async()=>{
+ let requests=0,release;
+ const gates=new Promise(resolve=>release=resolve);
+ const {getPublicEventData}=load('lib/public-event-data.ts',{
+  'next/cache':{unstable_cache:fn=>fn},
+  '@supabase/supabase-js':{createClient:(_url,_key,options)=>{
+   assert.equal(options.auth.persistSession,false);
+   return {rpc:async (_name,args)=>{
+    requests++;await gates;
+    if(args.p_tournament_id==='error')return {error:{message:'unavailable'}};
+    return {data:{id:args.p_tournament_id}};
+   }};
+  }},
+ });
+ const crowd=Array.from({length:500},()=>getPublicEventData('t1'));
+ const other=getPublicEventData('t2');
+ assert.equal(requests,2);
+ release();
+ assert.deepEqual(await Promise.all(crowd),Array.from({length:500},()=>({id:'t1'})));
+ assert.deepEqual(await other,{id:'t2'});
+ await assert.rejects(getPublicEventData('error'));
+ await assert.rejects(getPublicEventData('error'));
+ assert.equal(requests,4);
+});
+
+test('temporary authorization errors fail closed without redirecting to login',async()=>{
+ let result;
+ const {proxy}=load('proxy.ts',{
+  '@supabase/ssr':{createServerClient:()=>({auth:{getUser:async()=>result}})},
+  'next/server':{NextResponse:class {
+   constructor(body,options){Object.assign(this,options,{body});}
+   static next(){return {status:200};}
+   static redirect(url){return {status:307,url};}
+  }},
+ });
+ const oldUrl=process.env.NEXT_PUBLIC_SUPABASE_URL,oldKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+ process.env.NEXT_PUBLIC_SUPABASE_URL='https://example.invalid';
+ process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY='test';
+ const request={nextUrl:{pathname:'/organizer',clone:()=>new URL('https://example.invalid/organizer')}};
+ try{
+  result={data:{user:null},error:{status:503}};
+  assert.equal((await proxy(request)).status,503);
+  result={data:{user:null},error:{status:401}};
+  assert.equal((await proxy(request)).url.pathname,'/login');
+  result={data:{user:{id:'u'}},error:null};
+  assert.equal((await proxy(request)).status,200);
+ }finally{
+  if(oldUrl===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_URL;else process.env.NEXT_PUBLIC_SUPABASE_URL=oldUrl;
+  if(oldKey===undefined)delete process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;else process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=oldKey;
+ }
+});
+
 test('weigh-in preserves an unsaved actual weight during an external refresh',()=>{
  const h=hooks();const mod=load('app/organizer/tournaments/[id]/weigh-in/weigh-in-client.tsx',{react:h.react,...locale,'@/lib/supabase/client':{createClient:()=>({})},'@/lib/i18n':{translations:{ru:{}}},'@/app/tournaments/[id]/register/registration-form':{__esModule:true,default:'registration'},'@/components/action-feedback':{ActionScope:'scope',useActionFeedback:()=>({pending:false,error:'',run:fn=>fn()})}});
  const category={id:'c',name:'Category',participantCount:1};const person={id:'p',first_name:'Athlete',last_name:'One',age:10,weight:35};let props={tournamentId:'t',initialCategories:[category],participants:[person],initialWeighIns:{'c:p':{categoryId:'c',weight:null,status:'pending'}}};
