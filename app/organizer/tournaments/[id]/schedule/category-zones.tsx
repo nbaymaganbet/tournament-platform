@@ -44,7 +44,13 @@ export default function CategoryZones({ mat, mats, categories, onSaved }: {
   }
 
   return <div style={{ marginTop: 10 }} data-live-paused={draft ? "true" : undefined}>
-    {assigned.length > 0 && <ul>{assigned.map(category => <li key={category.id}>{category.name}</li>)}</ul>}
+    <p className="muted" style={{ marginBottom: 8 }}>{kk ? "Тағайындалған санаттар" : "Назначено категорий"}: {assigned.length}</p>
+    {assigned.length > 0 && <details style={{ marginBottom: 8 }}>
+      <summary style={{ cursor: "pointer" }}>{kk ? "Санаттарды көрсету" : "Показать категории"}</summary>
+      <ul style={{ maxHeight: "min(40dvh, 22rem)", overflowY: "auto" }}>
+        {assigned.map(category => <li key={category.id}>{category.name}</li>)}
+      </ul>
+    </details>}
     {!draft && mat.is_active && categories.length > 0 && <button className="secondary" type="button" disabled={action.pending}
       aria-expanded={draft !== null} onClick={() => { setMessage(""); setDraft(draft ? null : { checked: assigned.map(category => category.id), original: categories }); }}>
       {kk ? "Санаттарды тағайындау" : "Назначить категории"}
