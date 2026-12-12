@@ -43,7 +43,12 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
           <div className="eyebrow">{tournament.sport} · {tournament.city}</div>
           <h1>{tournament.name}</h1>
           <p className="muted">{tournament.date ? new Date(tournament.date).toLocaleDateString(dateLocale) : L("Дата уточняется")} · {tournament.venue || text.placeUnknown}</p>
-          {tournament.description && <p>{tournament.description}</p>}
+          {tournament.description && (
+            <details className="filter-disclosure">
+              <summary>{ru ? "Подробнее" : "Толығырақ"}</summary>
+              <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{tournament.description}</p>
+            </details>
+          )}
           <div className="event-actions">
             {registrationOpen && <Link className="primary button-link" href={`/tournaments/${id}/register`}>{text.register}</Link>}
             {<Link className="primary button-link" href={`/tournaments/${id}/results`}>{text.results}</Link>}
