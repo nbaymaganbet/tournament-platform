@@ -186,7 +186,7 @@ test('before start, only walkover can be recorded; points result requires both s
  const match={id:'m',category_id:'c',status:'scheduled',match_number:1,round_number:1,participant_a_id:'a',participant_b_id:'b',winner_id:null,participantA:{last_name:'A',first_name:'One'},participantB:{last_name:'B',first_name:'Two'}};
  let props={tournamentId:'t',initialMatches:[match],initialSchedule:[{id:'s',match_id:'m',scheduled_order:1,mat_id:'z'}],categoryNames:{c:'Category'},zoneNames:{z:'Mat'},timing:{duration:5,gap:0,rest:5}};
  const render=()=>h.render(()=>mod.default(props));let tree=render();assert.equal(nodes(tree,'button').filter(n=>n.props.children==='Победа').length,0);
- nodes(tree,'button').find(n=>n.props.children==='Неявка').props.onClick();await new Promise(setImmediate);tree=render();let dialog=nodes(tree,'dialog')[0];assert.deepEqual(nodes(dialog,'option').map(n=>n.props.value),['walkover']);nodes(dialog,'button').find(n=>n.props.children==='Подтвердить победу').props.onClick();await new Promise(setImmediate);assert.equal(rpc.at(-1).args.p_method,'walkover');
+ nodes(tree,'button').find(n=>n.props.children==='Неявка соперника').props.onClick();await new Promise(setImmediate);tree=render();let dialog=nodes(tree,'dialog')[0];assert.deepEqual(nodes(dialog,'option').map(n=>n.props.value),['walkover']);nodes(dialog,'button').find(n=>n.props.children==='Подтвердить победу').props.onClick();await new Promise(setImmediate);assert.equal(rpc.at(-1).args.p_method,'walkover');
  props={...props,initialMatches:[{...match,status:'running'}]};render();tree=render();nodes(tree,'button').find(n=>n.props.children==='Победа').props.onClick();await new Promise(setImmediate);tree=render();dialog=nodes(tree,'dialog')[0];assert.equal(nodes(dialog,'option').length,7);assert.equal(nodes(dialog,'input').length,2);
  let count=rpc.length;nodes(dialog,'button').find(n=>n.props.children==='Подтвердить победу').props.onClick();await new Promise(setImmediate);assert.equal(rpc.length,count);
  nodes(dialog,'input')[0].props.onChange({target:{value:'4'}});nodes(dialog,'input')[1].props.onChange({target:{value:'2'}});tree=render();dialog=nodes(tree,'dialog')[0];nodes(dialog,'button').find(n=>n.props.children==='Подтвердить победу').props.onClick();await new Promise(setImmediate);assert.equal(rpc.at(-1).args.p_method,'points');assert.equal(rpc.at(-1).args.p_score_a,4);assert.equal(rpc.at(-1).args.p_score_b,2);assert.equal(rpc.at(-1).args.p_winner_id,'a');h.cleanup();
@@ -257,7 +257,7 @@ test('running uses each complete category bracket for stages and preserves round
 test('registration success does not issue a ticket or expose a private status link',async()=>{
  const h=hooks();try{
   const calls=[],action={pending:false,error:'',run:fn=>fn()};
-  const mod=load('app/tournaments/[id]/register/registration-form.tsx',{react:h.react,...locale,'@/components/pending-link':{__esModule:true,default:'a'},'@/components/action-feedback':{ActionScope:'scope',useActionFeedback:()=>action},'@/lib/supabase/client':{createClient:()=>({rpc:async(name,args)=>{calls.push(name);return{data:[{registration_id:'test-registration',application_number:'TEST-APPLICATION'}],error:null}}})}});
+  const mod=load('app/tournaments/[id]/register/registration-form.tsx',{react:h.react,...locale,'./registration-category-fields':{__esModule:true,default:()=>null},'@/components/pending-link':{__esModule:true,default:'a'},'@/components/action-feedback':{ActionScope:'scope',useActionFeedback:()=>action},'@/lib/supabase/client':{createClient:()=>({rpc:async(name,args)=>{calls.push(name);return{data:[{registration_id:'test-registration',application_number:'TEST-APPLICATION'}],error:null}}})}});
   const render=()=>h.render(()=>mod.default({tournamentId:'t'}));let tree=render();
   for(const [index,value]of [[0,'First'],[1,'Last'],[2,'12'],[3,'40']]){nodes(tree,'input')[index].props.onChange({target:{value}});tree=render()}
   await nodes(tree,'form')[0].props.onSubmit({preventDefault(){}});tree=render();
@@ -333,7 +333,7 @@ test('confirmed start and cancellation update controls through a stale refresh',
   const checkCancelled=()=>{
    const card=nodes(render(),'article')[0];
    assert.equal(nodes(card,'details').length,0);
-   assert.equal(nodes(card,'button').filter(n=>n.props.children==='Неявка').length,2);
+   assert.equal(nodes(card,'button').filter(n=>n.props.children==='Неявка соперника').length,2);
    assert.ok(nodes(card,'button').some(n=>n.props.children==='Начать'));
   };
   checkCancelled();
@@ -342,4 +342,22 @@ test('confirmed start and cancellation update controls through a stale refresh',
   checkCancelled();
   assert.deepEqual(rpc,[{name:'start_match',args:{p_match_id:'m'}},{name:'cancel_match_start',args:{p_match_id:'m'}}]);
  } finally {h.cleanup();restore()}
+});
+
+test('category list expands the same weights into selected divisions and reports invalid lines',()=>{
+ const {parseCategoryList}=load('lib/bulk-categories.ts',{});
+ const {rows,errors}=parseCategoryList("12–13 лет: до 38, до 42, до 47, свыше 47 кг\nстрока без возраста",["gi","No-Gi Junior"],false);
+ assert.deepEqual(errors,[2]);
+ assert.equal(rows.length,8);
+ assert.deepEqual(rows.filter(row=>row.division==="No-Gi Junior").map(row=>[row.weight_min,row.weight_limit]),
+  [[null,38],[null,42],[null,47],[47,null]]);
+});
+
+test('category choices are limited by division and respect the configured weight allowance',()=>{
+ const {eligibleCategories}=load('lib/registration-categories.ts',{});
+ const base={name:"12–13 лет",age_min:12,age_max:13,weight_min:null,weight_limit:42,weight_allowance:0.5};
+ const categories=[{...base,id:"gi",division:"gi"},{...base,id:"custom",division:"5×5"}];
+ assert.deepEqual(eligibleCategories(categories,"5×5",13,42.4).map(row=>row.id),["custom"]);
+ assert.equal(eligibleCategories(categories,"5×5",13,42.6).length,0);
+ assert.equal(eligibleCategories(categories,"5×5",14,42.4).length,0);
 });

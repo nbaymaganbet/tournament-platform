@@ -14,7 +14,7 @@ export default async function TournamentPage({ params }: { params: Promise<{ id:
   const locale = await getLocale();
   const ru = locale === "ru";
   const s = await createClient();
-  const { data: tournament } = await s.from("tournaments").select("id,name,date,city,venue,sport,description,registration_deadline,status,poster_url,is_public,regulations_text").eq("id", id).eq("is_public", true).maybeSingle();
+  const { data: tournament } = await s.from("tournaments").select("id,name,date,city,venue,sport,description,registration_deadline,status,poster_url,is_public,regulations_text").eq("id", id).eq("is_public", true).neq("status", "draft").maybeSingle();
   if (!tournament) notFound();
 
   const { data: posters } = await s.from("tournament_posters").select("public_url,storage_path,sort_order").eq("tournament_id", id).order("sort_order");

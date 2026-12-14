@@ -5,7 +5,7 @@ import { useLocale } from "@/components/locale-provider";
 import { useEffect, useMemo, useState } from "react";
 import RegistrationForm, { type RegisteredParticipant } from "@/app/tournaments/[id]/register/registration-form";
 import { createClient } from "@/lib/supabase/client";
-import { divisionNames } from "@/lib/tournament-divisions";
+import { divisionName } from "@/lib/tournament-divisions";
 import { translations, type Locale } from "@/lib/i18n";
 
 type Person={id:string;first_name:string;last_name:string;age:number;weight:number;club:string|null;coach:string|null};
@@ -132,7 +132,7 @@ export default function WeighInClient({tournamentId,division,initialCategories,p
     <option value="">{locale==="kk"?"Санатты таңдаңыз":"Выберите категорию"}</option>
     {(["gi","no_gi",""] as const).map(scope=>{
      const options=additionalTargets.filter(c=>c.division===scope);
-     return options.length>0&&<optgroup key={scope} label={scope?divisionNames[scope]:(locale==="kk"?"Бөлімсіз":"Без раздела")}>
+     return options.length>0&&<optgroup key={scope} label={scope?divisionName(scope):(locale==="kk"?"Бөлімсіз":"Без раздела")}>
        {options.map(c=><option key={c.id} value={c.id}>{[c.age_group_name,c.name].filter(Boolean).join(" · ")}</option>)}
      </optgroup>;
     })}

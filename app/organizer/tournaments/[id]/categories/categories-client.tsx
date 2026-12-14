@@ -1,5 +1,8 @@
 "use client";
-import { divisionNames, type Division } from "@/lib/tournament-divisions";
+import CategoryEntry from "@/components/category-entry";
+import { type CategoryInput } from "@/lib/bulk-categories";
+import { saveCategories } from "@/lib/save-categories";
+import { divisionName, type Division } from "@/lib/tournament-divisions";
 import DivisionCategoryFields from "@/components/division-category-fields";
 import CategoryTiming, {TimingFields,emptyTiming,type CategoryTimingValue} from "@/components/category-timing";
 import { ActionScope, useActionFeedback } from "@/components/action-feedback";
@@ -7,6 +10,7 @@ import { uiText } from "@/lib/ui-text";
 
 import { useLocale } from "@/components/locale-provider";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { translations, type Locale } from "@/lib/i18n";
@@ -19,6 +23,7 @@ export default function CategoriesClient({ tournamentId, division, divisions, de
  const L = (text: string) => uiText(locale, text);
 
   const locale = useLocale();
+  const router = useRouter();
   const t = translations[locale];
   const labels = locale === "kk"
     ? { allowance: "Рұқсат", preview: "Санат атауы", previewEmpty: "Жас тобын және салмақты көрсетіңіз", details: "Санат қатысушылары", info: "Санатқа бекітілген қатысушылар тізімі.", declared: "Мәлімделген салмақ", kg: "кг", open: "Ашу", close: "Жабу", add: "Санат қосу", cancel: "Бас тарту", ageGroup: "Жас тобы", weightCategories: "Салмақ санаттары", addWeight: "Салмақ санатын қосу", removeWeight: "Жою", upTo: "Дейін", from: "Бастап және жоғары", weight: "Салмақ", fromPreview: "және жоғары", upToPreview: "дейін" }
@@ -171,8 +176,16 @@ export default function CategoriesClient({ tournamentId, division, divisions, de
   const categoryParticipants = useMemo(() => selectedCategory ? participants.filter(p => assigned[p.id]?.includes(selectedCategory)) : [], [participants, assigned, selectedCategory]);
 
   return <ActionScope pending={action.pending} error={action.error} paused={showForm}>{<section className="categories-workspace">
-    {!showForm && division && divisions.filter(item=>item!==division).map(item=><button key={item} type="button" className="secondary" disabled={busy!==null||!categories.length} onClick={()=>void copyCategories(item)}>{locale==="kk"?`Санаттарды ${divisionNames[item]} бөліміне көшіру`:`Скопировать категории в ${divisionNames[item]}`}</button>)}
-    {!showForm ? <button type="button" className="primary" onClick={() => { setError(""); setShowForm(true); }} disabled={busy !== null}>+ {labels.add}</button> :
+    {!showForm && division && divisions.filter(item=>item!==division).map(item=><button key={item} type="button" className="secondary" disabled={busy!==null||!categories.length} onClick={()=>void copyCategories(item)}>{locale==="kk"?`Санаттарды ${divisionName(item)} бөліміне көшіру`:`Скопировать категории в ${divisionName(item)}`}</button>)}
+    {!showForm&&<div className="button-row">
+      <button type="button" className="primary" onClick={()=>{setError("");setShowForm(true);}} disabled={busy!==null}>+ {labels.add}</button>
+      <CategoryEntry divisions={divisions} initialDivision={division} allowManual={false} onSave={async(rows:CategoryInput[])=>{
+        const error=await saveCategories(supabase,tournamentId,rows);
+        if(error)return error;
+        router.refresh();
+      }}/>
+    </div>}
+    {showForm &&
       <form className="form-card compact-form" onSubmit={createCategory} style={{ marginTop: 12 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
           <h2 style={{ margin: 0 }}>{labels.add}</h2>

@@ -4,7 +4,7 @@ import Link from "@/components/pending-link";
 import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { availableDivisions } from "@/lib/tournament-divisions";
-import RegistrationForm from "./registration-form";
+import RegistrationMode from "./registration-mode";
 
 export default async function RegisterPage({ params }: { params: Promise<{ id: string }> }) {
  const locale = await getLocale();const L = (text: string) => uiText(locale, text);
@@ -13,12 +13,14 @@ export default async function RegisterPage({ params }: { params: Promise<{ id: s
   const supabase = await createClient();
   const { data: tournament } = await supabase
     .from("tournaments")
-    .select("id,name,status,is_public,divisions")
+    .select("id,name,status,is_public,divisions,category_selection_enabled")
     .eq("id", id)
     .eq("is_public", true)
     .eq("status", "registration_open")
     .single();
   if (!tournament) notFound();
+  const {data:categories,error}=await supabase.rpc("get_registration_categories",{p_tournament_id:id});
+  if(error)throw new Error("Could not load registration categories");
 
   return (
     <main className="container form-page">
@@ -27,7 +29,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ id: s
         <div className="eyebrow">{L("Регистрация участника")}</div>
         <h1>{L("Заявка на участие")}</h1>
         <p className="muted">{L("После подтверждения заявки организатором вы появитесь в списке участников.")}</p>
-        <RegistrationForm tournamentId={id} divisions={availableDivisions(tournament.divisions)} />
+        <RegistrationMode tournamentId={id} divisions={availableDivisions(tournament.divisions)} categories={categories??[]} enabled={tournament.category_selection_enabled} />
       </div>
     </main>
   );

@@ -1,5 +1,5 @@
 import DivisionSelect from "@/components/division-select";
-import { availableDivisions, divisionNames } from "@/lib/tournament-divisions";
+import { availableDivisions, divisionName } from "@/lib/tournament-divisions";
 import { uiText } from "@/lib/ui-text";
 import { getLocale } from "@/lib/i18n-server";
 import Link from "@/components/pending-link";
@@ -25,7 +25,7 @@ export default async function WeighInPage({ params, searchParams }: { params: Pr
   if (organizer?.id !== tournament.organizer_id && !member) notFound();
 
   const divisions = availableDivisions(tournament.divisions);
-  const showDivisions = tournament.sport === "Грэпплинг" && divisions.length > 0;
+  const showDivisions = divisions.length > 0;
   const { division } = await searchParams;
   const [{ count: legacyCount }, { count: legacyCategories }] = await Promise.all([
     supabase.from("registrations").select("id", { count: "exact", head: true }).eq("tournament_id", id).eq("division", ""),
@@ -67,7 +67,7 @@ export default async function WeighInPage({ params, searchParams }: { params: Pr
     <header className="section-header"><div><div className="eyebrow">{L("ВЗВЕШИВАНИЕ")}</div><h1>{L("Взвешивание")}</h1><p className="muted">{L("Здесь фиксируется фактический вес каждого участника и статус «В весе» или «Не в весе».")}</p></div></header>
     {showDivisions && <DivisionSelect base={`/organizer/tournaments/${id}/weigh-in`} divisions={divisions} selected={selected} legacyLabel={legacy ? legacyLabel : undefined} includeAll />}
     {groups.map(group => <section key={`${selected}:${group.scope}`}>
-      {showGroupLabels && <h2 className="section-title">{group.scope === "gi" || group.scope === "no_gi" ? divisionNames[group.scope] : legacyLabel}</h2>}
+      {showGroupLabels && <h2 className="section-title">{group.scope ? divisionName(group.scope) : legacyLabel}</h2>}
       {group.categories.length > 0
         ? <WeighInClient division={group.scope} tournamentId={id} initialCategories={group.categories} participants={group.participants} initialWeighIns={group.weighIns} preferPopulatedCategory={selected === "all"} targetCategories={targetCategories ?? []} />
         : <div className="empty-state">{locale === "kk" ? "Салмақ санаттары әлі қосылмаған." : "Весовые категории ещё не добавлены."}</div>}

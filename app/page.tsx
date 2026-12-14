@@ -47,7 +47,6 @@ type Tournament = {
   date: string | null;
   city: string | null;
   sport: string | null;
-  status: string;
   poster_url: string | null;
   tournament_posters: Poster[] | null;
 };
@@ -60,20 +59,12 @@ export default async function Home() {
   const supabase = await createClient();
   const { data: tournaments } = await supabase
     .from("tournaments")
-    .select("id,name,date,city,sport,status,poster_url,tournament_posters(public_url,sort_order)")
+    .select("id,name,date,city,sport,poster_url,tournament_posters(public_url,sort_order)")
     .eq("is_public", true)
     .neq("status", "draft")
-    .order("created_at", { ascending: false });
+    .order("published_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
 
-  const orderedTournaments = [...((tournaments ?? []) as Tournament[])].sort((a, b) => {
-    const priority = (status: string) => status === "registration_open" ? 0 : status === "completed" ? 2 : 1;
-    const byStatus = priority(a.status) - priority(b.status);
-    if (byStatus !== 0) return byStatus;
-    if (a.status === "completed" && b.status === "completed") {
-      return (b.date ?? "").localeCompare(a.date ?? "");
-    }
-    return 0;
-  });
+  const orderedTournaments = (tournaments ?? []) as Tournament[];
 
   return (
     <main><LiveRefresh tables="tournaments" />
@@ -123,17 +114,7 @@ export default async function Home() {
                           {posters.length > 0 && <><br />{x.city || L("Город уточняется")} · {x.sport || L("Вид спорта уточняется")}</>}
                         </div>
                       </div>
-                      <span className="status">
-                        {x.status === "registration_open"
-                          ? t.open
-                          : x.status === "registration_closed"
-                            ? t.registrationClosed
-                            : x.status === "preparation"
-                              ? t.preparation
-                              : x.status === "running"
-                                ? t.running
-                                : t.completed}
-                      </span>
+
                     </Link>
                   </article>
                 </section>
