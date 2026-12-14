@@ -1,5 +1,5 @@
 "use client";
-import {availableDivisions,categoryLabel,divisionNames} from "@/lib/tournament-divisions";
+import {availableDivisions,categoryLabel,divisionName} from "@/lib/tournament-divisions";
 import {useEffect,useMemo,useState} from "react";
 import Link from "@/components/pending-link";
 import BracketFilters,{emptyBracketFilter,filterCategories,matchesAthleteFilter} from "./bracket-filters";
@@ -30,7 +30,7 @@ export default function PublicEventList({id,title,data,kk,mode,categoryId}:{id:s
  const group=(id:string)=>matches.filter(m=>m.category_id===id);
  const results=(id:string)=>(data.results??[]).filter(r=>r.category_id===id);
  return <>
-  {!categoryId&&divisions.length>0&&<label>{kk?"Бөлім":"Раздел"}<select className="field" value={division} onChange={event=>{setDivision(event.target.value);setFilter(emptyBracketFilter);}}><option value="">{kk?"Барлығы":"Все"}</option>{divisions.map(item=><option key={item} value={item}>{divisionNames[item]}</option>)}</select></label>}
+  {!categoryId&&divisions.length>0&&<label>{kk?"Бөлім":"Раздел"}<select className="field" value={division} onChange={event=>{setDivision(event.target.value);setFilter(emptyBracketFilter);}}><option value="">{kk?"Барлығы":"Все"}</option>{divisions.map(item=><option key={item} value={item}>{divisionName(item)}</option>)}</select></label>}
   {!categoryId&&<BracketFilters categories={categoryChoices} people={data.participants} kk={kk} value={filter} onChange={setFilter}/>}
   {showParticipantCount&&<>
    <p className="muted" role={hasFilters?undefined:"status"} style={{fontSize:"0.875rem",whiteSpace:"nowrap"}}>

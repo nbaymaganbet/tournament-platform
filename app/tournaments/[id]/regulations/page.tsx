@@ -8,7 +8,7 @@ import ShareEventButton from "@/components/share-event-button";
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
   const s = await createClient();
-  const { data: tournament } = await s.from("tournaments").select("name,poster_url,is_public").eq("id", id).eq("is_public", true).maybeSingle();
+  const { data: tournament } = await s.from("tournaments").select("name,poster_url,is_public").eq("id", id).eq("is_public", true).neq("status","draft").maybeSingle();
   if (!tournament) return { title: "Положение соревнований" };
 
   return {
@@ -31,7 +31,7 @@ export default async function RegulationsPage({ params }: { params: Promise<{ id
   const locale = await getLocale();
   const ru = locale === "ru";
   const s = await createClient();
-  const { data: tournament } = await s.from("tournaments").select("id,name,date,city,venue,sport,status,is_public,regulations_text").eq("id", id).eq("is_public", true).maybeSingle();
+  const { data: tournament } = await s.from("tournaments").select("id,name,date,city,venue,sport,status,is_public,regulations_text").eq("id", id).eq("is_public", true).neq("status","draft").maybeSingle();
   if (!tournament) notFound();
 
   const registrationOpen = tournament.status === "registration_open";

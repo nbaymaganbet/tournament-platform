@@ -22,9 +22,7 @@ export default async function OrganizerTournamentPage({params}:{params:Promise<{
     <Link className="button-link primary" href={`/tournaments/${id}`} target="_blank">{shareEventLabel}</Link>
     {tournament.regulations_text && <ShareEventButton title={`${tournament.name} — ${ru?"Положение соревнований":"Жарыс ережесі"}`} locale={locale} url={`/tournaments/${id}/regulations`} label={shareRegulationLabel}/>}
   </>}
-  {tournament.is_public && tournament.status === "draft" && <p className="muted">
-    {ru ? "Чтобы поделиться событием, в настройках выберите этап «Подготовка» или «Регистрация открыта» и сохраните изменения." : "Жарыспен бөлісу үшін баптауларда «Дайындық» немесе «Тіркелу ашық» кезеңін таңдап, өзгерістерді сақтаңыз."}
-  </p>}
+  {tournament.status === "draft" && <Link className="button-link secondary" href={`/organizer/tournaments/${id}/settings`}>{ru?"Перейти к публикации":"Жариялауға өту"}</Link>}
 </div><section className="stat-grid tournament-stats">{cards.map((card,i)=>access[i]?<Link key={card.href} className="stat-card" href={`/organizer/tournaments/${id}/${card.href}`}><strong>{card.count}</strong><span>{card.label}</span></Link>:<details key={card.href} className="stat-card" style={{opacity:.45,cursor:"pointer"}}><summary style={{listStyle:"none",display:"flex",flexDirection:"column",gap:4}}><strong>{card.count}</strong><span>{card.label}</span></summary><span>{L("Этот раздел недоступен для вашей роли.")}</span></details>)}</section><section className="panel tournament-overview"><div className="panel-kicker">{t.overview}</div><h2>{t.overview}</h2><p className="muted">{t.overviewText}</p><p className="muted">{ru?"Здесь турнир остаётся в вашем кабинете. Данные, афишу и положение можно менять после создания, а доступ к этому турниру можно выдать другим зарегистрированным организаторам.":"Бұл жарыс кабинетіңізде сақталады. Деректерді, афишаны және ережені жасағаннан кейін өзгертуге болады, ал жарысқа басқа тіркелген ұйымдастырушыларға қолжетімділік беруге болады."}</p></section></main>;
 }
 

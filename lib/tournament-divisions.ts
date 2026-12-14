@@ -1,19 +1,23 @@
-import { victoryMethods } from "@/lib/scoreboard";
+export type Division = string;
+const legacyNames: Record<string, string> = { gi: "Gi", no_gi: "No-Gi" };
 
-export const divisions = ["gi", "no_gi"] as const;
-export type Division = (typeof divisions)[number];
-export const divisionNames: Record<Division, string> = { gi: "Gi", no_gi: "No-Gi" };
-export const sports = ["Бокс", "ММА", "Грэпплинг"] as const;
+export function divisionName(division: Division) {
+  return Object.hasOwn(legacyNames, division) ? legacyNames[division] : division;
+}
 
 export function availableDivisions(values: string[] | null | undefined): Division[] {
-  return divisions.filter((division) => values?.includes(division));
+  return [...new Set((values ?? []).filter(Boolean))];
 }
 
 export function categoryLabel(name: string, division: string | undefined) {
-  return division === "gi" || division === "no_gi" ? `${divisionNames[division]} · ${name}` : name;
+  return division ? `${divisionName(division)} · ${name}` : name;
 }
 
-export function methodsForSport(sport: string): string[] {
-  const excluded = sport === "Грэпплинг" ? ["ko", "tko"] : sport === "Бокс" ? ["submission"] : [];
-  return victoryMethods.map(([method]) => method).filter((method) => !excluded.includes(method));
+export function divisionStart(tournament: {
+  division_starts?: Record<string, string> | null;
+  gi_start_at?: string | null;
+  no_gi_start_at?: string | null;
+}, division: string) {
+  return (Object.hasOwn(tournament.division_starts ?? {}, division) ? tournament.division_starts?.[division] : null)
+    ?? (division === "gi" ? tournament.gi_start_at : division === "no_gi" ? tournament.no_gi_start_at : null);
 }

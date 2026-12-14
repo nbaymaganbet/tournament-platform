@@ -1,6 +1,6 @@
 "use client";
 import { ActionScope, useActionFeedback } from "@/components/action-feedback";
-import { divisionNames, type Division } from "@/lib/tournament-divisions";
+import { divisionName, type Division } from "@/lib/tournament-divisions";
 import { uiText } from "@/lib/ui-text";
 
 import { useLocale } from "@/components/locale-provider";
@@ -10,7 +10,7 @@ import {translations} from "@/lib/i18n";
 
 import CategoryOrder, { type ScheduleCategory } from "./category-order";
 
-type DivisionStart = {division:Division;date:string;time:string;saved:boolean};
+type DivisionStart = {division:Division;date:string;time:string;saved:boolean;dirty?:boolean};
 
 export default function ScheduleClient({tournamentId,startTime,scheduledCount,timing,divisionStarts=[],categories=[],savedCategoryOrder=[]}:{categories?:ScheduleCategory[];savedCategoryOrder?:string[];tournamentId:string;startTime:string;scheduledCount:number;divisionStarts?:DivisionStart[];timing:{duration:number;gap:number;rest:number}}){
  const L = (text: string) => uiText(locale, text);
@@ -36,14 +36,14 @@ export default function ScheduleClient({tournamentId,startTime,scheduledCount,ti
    setSaving(start.division);setMessage("");
    const {error}=await s.rpc("save_division_start",{p_tournament_id:tournamentId,p_division:start.division,p_date:start.date,p_time:start.time});
    if(!error){
-     const saved={...start,saved:true};
+     const saved={...start,saved:true,dirty:false};
      setStarts(current=>current.map(item=>item.division===start.division?saved:item));
      setSavedStarts(current=>[...current.filter(item=>item.division!==start.division),saved]);
    }
    setMessage(error?error.message:locale==="kk"?"Сақталды":"Сохранено");setSaving(null);
  }); }
  function editDivision(division:Division,key:"date"|"time",value:string){
-   setStarts(current=>current.map(item=>item.division===division?{...item,[key]:value,saved:false}:item));
+   setStarts(current=>current.map(item=>item.division===division?{...item,[key]:value,dirty:true}:item));
  }
  async function saveTiming(){return action.run(async()=>{setSaving("timing");setMessage("");const {error}=await s.rpc("save_bout_timing",{p_tournament_id:tournamentId,p_duration:bout.duration,p_interval:bout.gap,p_rest:bout.rest});setMessage(error?error.message:locale==="kk"?"Сақталды":"Сохранено");setSaving(null);});}
  async function generate(order?: string[]) {
@@ -53,8 +53,8 @@ export default function ScheduleClient({tournamentId,startTime,scheduledCount,ti
        setMessage(L("Укажите время от 00:00 до 23:59."));
        return;
      }
-     if (starts.some(start => !start.saved)) {
-       setMessage(locale === "kk" ? "Әр бөлімнің басталу күні мен уақытын сақтаңыз." : "Сохраните дату и время старта каждого раздела.");
+     if (starts.some(start => start.dirty)) {
+       setMessage(locale === "kk" ? "Бөлімнің басталу күні мен уақыты өзгерістерін сақтаңыз." : "Сохраните изменения даты и времени старта раздела.");
        return;
      }
      setSaving("generate");
@@ -96,7 +96,7 @@ export default function ScheduleClient({tournamentId,startTime,scheduledCount,ti
      const saved=savedStarts.find(item=>item.division===start.division);
      const date=saved?new Intl.DateTimeFormat(locale==="kk"?"kk-KZ":"ru-RU",{day:"numeric",month:"long",timeZone:"UTC"}).format(new Date(saved.date+"T00:00:00Z")):"";
      return <details className="filter-disclosure" key={start.division}>
-     <summary>{divisionNames[start.division]} <span className="muted">· {saved?`${date}, ${saved.time}`:locale==="kk"?"Уақыт белгіленбеген":"Время не задано"}{saved&&!start.saved&&(locale==="kk"?" · Сақталмаған өзгерістер":" · Есть несохранённые изменения")}</span></summary>
+     <summary>{divisionName(start.division)} <span className="muted">· {saved?`${date}, ${saved.time}`:locale==="kk"?"Жалпы басталу уақыты":"Общий старт"}{start.dirty&&(locale==="kk"?" · Сақталмаған өзгерістер":" · Есть несохранённые изменения")}</span></summary>
      <div className="form-grid">
        <label>{locale==="kk"?"Басталу күні":"Дата старта"}<input className="field" type="date" disabled={!!saving} value={start.date} onChange={event=>editDivision(start.division,"date",event.target.value)}/></label>
        <label>{locale==="kk"?"Басталу уақыты":"Время старта"}<input className="field" type="time" disabled={!!saving} value={start.time} onChange={event=>editDivision(start.division,"time",event.target.value)}/></label>
@@ -115,6 +115,7 @@ export default function ScheduleClient({tournamentId,startTime,scheduledCount,ti
    </label>
    <button className="primary schedule-generate" type="button" disabled={!!saving} onClick={()=>void generate()}>{saving==="generate"?t.generating:scheduledCount>0?(locale==="kk"?"Кестені жаңарту":"Обновить расписание"):t.generateSchedule}</button>
    {scheduledCount>0&&<button className="secondary schedule-generate" type="button" disabled={!!saving} onClick={()=>void orderByStage()}>{locale==="kk"?"Кезеңдер бойынша реттеу":"Упорядочить по этапам"}</button>}
+   {scheduledCount>0&&<small className="muted">{locale==="kk"?"Күтіп тұрған кездесулерді тор кезеңдері бойынша реттейді. Қолмен қойылған кезек өзгереді.":"Перестраивает очередь предстоящих боёв по этапам сетки. Ручной порядок этих боёв будет заменён."}</small>}
    {categories.length>0&&<CategoryOrder categories={categories} savedOrder={savedCategoryOrder} youngerFirst={youngerFirst} kk={locale==="kk"} disabled={!!saving} onSave={generate}/>}
    {scheduledCount>0&&<p className="muted">{locale==="kk"?"Кезекте болашақ жекпе-жектерді қоса барлық кезеңдер бар. Кезек «Өткізу» бөлімінде.":"В очередь включены все раунды, включая будущие бои. Очередь находится во вкладке «Проведение»."}</p>}
    {message&&<p className="muted" role="status">{message}</p>}

@@ -1,6 +1,6 @@
 "use client";
 import MatchScoreboard from "@/components/match-scoreboard";
-import {divisionNames,type Division} from "@/lib/tournament-divisions";
+import {divisionName,type Division} from "@/lib/tournament-divisions";
 import {victoryMethods,victoryLabel,type Scoreboard} from "@/lib/scoreboard";
 import {useRef} from "react";
 import {projectSchedule,nextMatchIds} from "@/lib/event-brackets";
@@ -134,7 +134,7 @@ export default function RunningClient({tournamentId,initialMatches,initialSchedu
    <div className="running-filters">
      {divisions.length>0&&<label>{locale==="kk"?"Бөлім":"Раздел"}<select className="field" value={divisionFilter} onChange={event=>setDivisionFilter(event.target.value)}>
        <option value="">{locale==="kk"?"Барлық бөлімдер":"Все разделы"}</option>
-       {divisions.map(division=><option key={division} value={division}>{divisionNames[division]}</option>)}
+       {divisions.map(division=><option key={division} value={division}>{divisionName(division)}</option>)}
      </select></label>}
      <label><span>{locale==="kk"?"Аймақ / кілем":"Зона / ковер"}</span><select className="field" value={zoneFilter} onChange={e=>setZoneFilter(e.target.value)}>
        <option value="">{locale==="kk"?"Барлық аймақтар":"Все зоны"}</option>

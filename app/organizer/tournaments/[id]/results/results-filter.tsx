@@ -1,6 +1,6 @@
 "use client";
 
-import { availableDivisions, divisionNames } from "@/lib/tournament-divisions";
+import { availableDivisions, divisionName } from "@/lib/tournament-divisions";
 import { useState } from "react";
 import ResultCategory, { type ResultAthlete } from "@/components/result-category";
 import type { Locale } from "@/lib/i18n";
@@ -19,7 +19,7 @@ export default function ResultsFilter({ tournamentId, tournamentName, groups, lo
   const kk = locale === "kk";
 
   return <>
-    {divisions.length>0&&<label>{kk?"Бөлім":"Раздел"}<select className="field" value={division} onChange={event=>{setDivision(event.target.value);setSelected("");}}><option value="">{kk?"Барлығы":"Все"}</option>{divisions.map(item=><option key={item} value={item}>{divisionNames[item]}</option>)}</select></label>}
+    {divisions.length>0&&<label>{kk?"Бөлім":"Раздел"}<select className="field" value={division} onChange={event=>{setDivision(event.target.value);setSelected("");}}><option value="">{kk?"Барлығы":"Все"}</option>{divisions.map(item=><option key={item} value={item}>{divisionName(item)}</option>)}</select></label>}
     <label style={{ display: "grid", gap: 6, marginBottom: 18 }}>
       <span>{kk ? "Санат" : "Категория"}</span>
       <select className="field" value={value} onChange={event => setSelected(event.target.value)}>

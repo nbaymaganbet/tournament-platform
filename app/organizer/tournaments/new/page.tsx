@@ -1,4 +1,7 @@
 "use client";
+import CategoryEntry from "@/components/category-entry";
+import { type CategoryInput, categoryKey } from "@/lib/bulk-categories";
+import { saveCategories } from "@/lib/save-categories";
 import { ActionScope, useActionFeedback } from "@/components/action-feedback";
 import { uiText } from "@/lib/ui-text";
 import { useLocale } from "@/components/locale-provider";
@@ -8,6 +11,7 @@ import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import { uploadPoster } from "@/lib/poster-upload";
 import TournamentSportFields, { type SportSettings } from "@/components/tournament-sport-fields";
+import { divisionName } from "@/lib/tournament-divisions";
 import PosterFiles from "@/components/poster-files";
 import { createClient } from "@/lib/supabase/client";
 
@@ -24,6 +28,9 @@ export default function NewTournamentPage() {
   const [sportSettings, setSportSettings] = useState<SportSettings>({ sport: "", divisions: [], victoryMethods: null });
   const [bracketFormat, setBracketFormat] = useState<"single_elimination" | "round_robin">("single_elimination");
   const [bronzeBout, setBronzeBout] = useState(true);
+  const [categorySelection, setCategorySelection] = useState(false);
+  const [categories, setCategories] = useState<CategoryInput[]>([]);
+  const [draftId, setDraftId] = useState<string | null>(null);
   const [posters, setPosters] = useState<File[]>([]);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -45,8 +52,8 @@ export default function NewTournamentPage() {
       setSaving(false);
       return;
     }
-    if ((publish && !sportSettings.sport) || sportSettings.victoryMethods?.length === 0) {
-      setError(locale === "ru" ? "Выберите вид спорта и хотя бы один способ победы." : "Спорт түрін және кемінде бір жеңіс тәсілін таңдаңыз.");
+    if ((publish && !sportSettings.sport.trim()) || sportSettings.victoryMethods?.length === 0) {
+      setError(locale === "ru" ? "Укажите вид спорта и хотя бы один способ победы." : "Спорт түрін және кемінде бір жеңіс тәсілін таңдаңыз.");
       setSaving(false);
       return;
     }
@@ -72,20 +79,26 @@ export default function NewTournamentPage() {
     }
 
     const slug = `${slugify(name) || "tournament"}-${Date.now().toString().slice(-6)}`;
-    const { data: tournament, error: tournamentError } = await supabase
-      .from("tournaments")
-      .insert({ organizer_id: organizer.id, name: name.trim(), slug, date: details.date || null, city: details.city.trim() || null,
+    const tournamentValues = { organizer_id: organizer.id, name: name.trim(), slug, date: details.date || null, city: details.city.trim() || null,
         venue: details.venue.trim() || null, description: details.description.trim() || null,
-        regulations_text: details.regulations.trim() || null, sport: sportSettings.sport || null,
-        divisions: sportSettings.divisions, victory_methods: sportSettings.victoryMethods, status: "draft", is_public: false, bracket_format: bracketFormat, bronze_bout: bracketFormat === "single_elimination" && bronzeBout })
-      .select("id")
-      .single();
+        regulations_text: details.regulations.trim() || null, sport: sportSettings.sport.trim() || null,
+        divisions: sportSettings.divisions, division_descriptions: sportSettings.divisionDescriptions ?? {},
+        category_selection_enabled: categorySelection, victory_methods: sportSettings.victoryMethods,
+        status: "draft", is_public: false, bracket_format: bracketFormat, bronze_bout: bracketFormat === "single_elimination" && bronzeBout };
+    const tournamentWrite = draftId
+      ? supabase.from("tournaments").update(tournamentValues).eq("id",draftId).eq("status","draft")
+      : supabase.from("tournaments").insert(tournamentValues);
+    const {data:tournament,error:tournamentError}=await tournamentWrite.select("id").single();
 
     if (tournamentError || !tournament) {
       setError(tournamentError?.message ?? L("Не удалось создать соревнование."));
       setSaving(false);
       return;
     }
+
+    setDraftId(tournament.id);
+    const categoryError = await saveCategories(supabase,tournament.id,categories.filter(row=>row.division===""||sportSettings.divisions.includes(row.division)));
+    if(categoryError){setError(categoryError);setSaving(false);return;}
 
     const uploadErrors: string[] = [];
     const posterRows: { tournament_id: string; storage_path: string; public_url: string; sort_order: number }[] = [];
@@ -149,7 +162,17 @@ export default function NewTournamentPage() {
           <label>{locale === "ru" ? "Текст положения" : "Ереже мәтіні"}
             <textarea className="field" value={details.regulations} onChange={(event) => setDetails((current) => ({ ...current, regulations: event.target.value }))} />
           </label>
-          <TournamentSportFields value={sportSettings} onChange={setSportSettings} />
+          <TournamentSportFields value={sportSettings} onChange={next=>{
+            setCategories(current=>current.map(row=>({...row,division:next.divisionRenames?.[row.division]??row.division}))
+              .filter(row=>!row.division||next.divisions.includes(row.division)));
+            setSportSettings(next);
+          }} />
+          <section className="panel">
+            <h2>{locale==="ru"?"Категории":"Санаттар"}</h2>
+            <label className="checkbox-row"><input type="checkbox" checked={categorySelection} onChange={event=>setCategorySelection(event.target.checked)}/>{locale==="ru"?"Разрешить выбор весовой категории":"Салмақ санатын таңдауға рұқсат беру"}</label>
+            <CategoryEntry divisions={sportSettings.divisions} onSave={rows=>setCategories(current=>[...new Map([...current,...rows].map(row=>[categoryKey(row),row])).values()])}/>
+            {categories.length>0&&<ul>{categories.map(row=><li key={categoryKey(row)}>{row.division?`${divisionName(row.division)} · `:""}{row.name}</li>)}</ul>}
+          </section>
 
           <label>{L("Формат сеток по умолчанию\n            ")}<select className="field" value={bracketFormat} onChange={e => setBracketFormat(e.target.value as "single_elimination" | "round_robin")}>
               <option value="single_elimination">{L("Олимпийская")}</option>

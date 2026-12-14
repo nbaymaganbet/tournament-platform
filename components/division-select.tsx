@@ -3,7 +3,7 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale } from "@/components/locale-provider";
-import { divisionNames, type Division } from "@/lib/tournament-divisions";
+import { divisionName, type Division } from "@/lib/tournament-divisions";
 
 export default function DivisionSelect({ base, divisions, selected, legacyLabel, includeAll = false }: {
   base: string;
@@ -25,11 +25,11 @@ export default function DivisionSelect({ base, divisions, selected, legacyLabel,
       disabled={pending || (!includeAll && divisions.length === 1 && !legacyLabel)}
       onChange={(event) => {
         const division = event.target.value;
-        startTransition(() => router.push(`${base}?division=${division}`));
+        startTransition(() => router.push(`${base}?division=${encodeURIComponent(division)}`));
       }}
     >
       {includeAll && <option value="all">{kk ? "Барлық бөлімдер" : "Все разделы"}</option>}
-      {divisions.map((division) => <option key={division} value={division}>{divisionNames[division]}</option>)}
+      {divisions.map((division) => <option key={division} value={division}>{divisionName(division)}</option>)}
       {legacyLabel && <option value="legacy">{legacyLabel}</option>}
     </select>
   </label>;
