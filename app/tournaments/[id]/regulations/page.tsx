@@ -1,3 +1,6 @@
+import { registrationClosesAt } from "@/lib/registration-window";
+import TournamentRegistrationLink from "@/components/tournament-registration-link";
+import { tournamentDateRange } from "@/lib/tournament-dates";
 import Link from "@/components/pending-link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -31,10 +34,10 @@ export default async function RegulationsPage({ params }: { params: Promise<{ id
   const locale = await getLocale();
   const ru = locale === "ru";
   const s = await createClient();
-  const { data: tournament } = await s.from("tournaments").select("id,name,date,city,venue,sport,status,is_public,regulations_text").eq("id", id).eq("is_public", true).neq("status","draft").maybeSingle();
+  const { data: tournament } = await s.from("tournaments").select("id,name,date,end_date,city,venue,sport,status,is_public,regulations_text").eq("id", id).eq("is_public", true).neq("status","draft").maybeSingle();
   if (!tournament) notFound();
 
-  const registrationOpen = tournament.status === "registration_open";
+  const closesAt = await registrationClosesAt(s,id,tournament.status);
   const text = {
     back: ru ? "← К событию" : "← Жарысқа",
     title: ru ? "Положение соревнований" : "Жарыс ережесі",
@@ -51,11 +54,11 @@ export default async function RegulationsPage({ params }: { params: Promise<{ id
         <div>
           <div className="eyebrow">{tournament.name}</div>
           <h1>{text.title}</h1>
-          <p className="muted">{tournament.city || ""}{tournament.city && tournament.venue ? " · " : ""}{tournament.venue || ""}</p>
+          <p className="muted">{[tournamentDateRange(tournament.date,tournament.end_date,!ru),tournament.city,tournament.venue].filter(Boolean).join(" · ")}</p>
         </div>
         <div className="regulations-actions">
           <ShareEventButton title={`${tournament.name} — ${text.title}`} locale={locale} url={`/tournaments/${id}/regulations`} />
-          {registrationOpen && <Link className="primary button-link" href={`/tournaments/${id}/register`}>{text.register}</Link>}
+          {closesAt && <TournamentRegistrationLink href={`/tournaments/${id}/register`} label={text.register} closesAt={closesAt}/>}
         </div>
       </header>
 

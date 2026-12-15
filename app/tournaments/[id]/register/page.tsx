@@ -1,3 +1,5 @@
+import { formatRegistrationDeadline } from "@/lib/tournament-dates";
+import { registrationClosesAt } from "@/lib/registration-window";
 import { uiText } from "@/lib/ui-text";
 import { getLocale } from "@/lib/i18n-server";
 import Link from "@/components/pending-link";
@@ -19,6 +21,8 @@ export default async function RegisterPage({ params }: { params: Promise<{ id: s
     .eq("status", "registration_open")
     .single();
   if (!tournament) notFound();
+  const closesAt=await registrationClosesAt(supabase,id,tournament.status);
+  if (!closesAt) notFound();
   const {data:categories,error}=await supabase.rpc("get_registration_categories",{p_tournament_id:id});
   if(error)throw new Error("Could not load registration categories");
 
@@ -29,6 +33,7 @@ export default async function RegisterPage({ params }: { params: Promise<{ id: s
         <div className="eyebrow">{L("Регистрация участника")}</div>
         <h1>{L("Заявка на участие")}</h1>
         <p className="muted">{L("После подтверждения заявки организатором вы появитесь в списке участников.")}</p>
+        <p className="muted">{locale==="kk"?"Өтінім қабылдау мерзімі":"Приём заявок до"} {formatRegistrationDeadline(closesAt,locale==="kk")}</p>
         <RegistrationMode tournamentId={id} divisions={availableDivisions(tournament.divisions)} categories={categories??[]} enabled={tournament.category_selection_enabled} />
       </div>
     </main>

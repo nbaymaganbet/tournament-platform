@@ -1,3 +1,4 @@
+import { tournamentDateRange } from "@/lib/tournament-dates";
 import PosterGallery from "@/components/poster-gallery";
 import LiveRefresh from "@/components/live-refresh";
 import { uiText } from "@/lib/ui-text";
@@ -45,6 +46,7 @@ type Tournament = {
   id: string;
   name: string;
   date: string | null;
+  end_date: string | null;
   city: string | null;
   sport: string | null;
   poster_url: string | null;
@@ -59,7 +61,7 @@ export default async function Home() {
   const supabase = await createClient();
   const { data: tournaments } = await supabase
     .from("tournaments")
-    .select("id,name,date,city,sport,poster_url,tournament_posters(public_url,sort_order)")
+    .select("id,name,date,end_date,city,sport,poster_url,tournament_posters(public_url,sort_order)")
     .eq("is_public", true)
     .neq("status", "draft")
     .order("published_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
@@ -110,7 +112,7 @@ export default async function Home() {
                       <div>
                         <h3>{x.name}</h3>
                         <div className="meta">
-                          {x.date ? new Date(x.date).toLocaleDateString(locale === "kk" ? "kk-KZ" : "ru-RU") : L("Дата уточняется")}
+                          {tournamentDateRange(x.date,x.end_date,locale==="kk") || L("Дата уточняется")}
                           {posters.length > 0 && <><br />{x.city || L("Город уточняется")} · {x.sport || L("Вид спорта уточняется")}</>}
                         </div>
                       </div>

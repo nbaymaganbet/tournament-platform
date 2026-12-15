@@ -1,4 +1,5 @@
 "use client";
+import { tournamentDateRange, tournamentLocalDateTime } from "@/lib/tournament-dates";
 import {availableDivisions,categoryLabel,divisionName} from "@/lib/tournament-divisions";
 import {useEffect,useMemo,useState} from "react";
 import Link from "@/components/pending-link";
@@ -6,7 +7,7 @@ import BracketFilters,{emptyBracketFilter,filterCategories,matchesAthleteFilter}
 import BracketView from "./bracket-view";
 import BracketShare from "./bracket-share";
 import {categoryDone,compareBracketCategories,projectSchedule,nextMatchIds,type EventData} from "@/lib/event-brackets";
-export default function PublicEventList({id,title,data,kk,mode,categoryId}:{id:string;title:string;data:EventData;kk:boolean;mode:"participants"|"brackets";categoryId?:string}){
+export default function PublicEventList({id,title,data,kk,mode,categoryId,multiDay=false,eventDate,divisionStarts=[]}:{id:string;title:string;data:EventData;kk:boolean;mode:"participants"|"brackets";categoryId?:string;multiDay?:boolean;eventDate?:string|null;divisionStarts?:{division:string;date:string;time:string}[]}){
  const [filter,setFilter]=useState(emptyBracketFilter),[pending,setPending]=useState<Record<string,boolean>>({}),[now,setNow]=useState(()=>Date.now());
  useEffect(()=>{if(mode!=="brackets")return;const timer=setInterval(()=>setNow(Date.now()),15000);return()=>clearInterval(timer)},[mode]);
  const [division,setDivision]=useState("");
@@ -28,6 +29,13 @@ export default function PublicEventList({id,title,data,kk,mode,categoryId}:{id:s
   .map(person=>person.id)).size:registeredCount;
  const formed=categories.filter(c=>c.published&&matches.some(m=>m.category_id===c.id));
  const group=(id:string)=>matches.filter(m=>m.category_id===id);
+ const dayFor=(category:(typeof formed)[number])=>{
+  const sectionStart=divisionStarts.find(start=>start.division===category.division);
+  if(sectionStart)return sectionStart.date;
+  const scheduled=data.matches.filter(m=>m.category_id===category.id).map(m=>m.division_start_at??m.approximate_time).filter((time):time is string=>!!time).sort()[0];
+  return scheduled?tournamentLocalDateTime(scheduled).slice(0,10):eventDate??"";
+ };
+ const days=multiDay&&!categoryId?[...new Set(formed.map(dayFor))].sort((a,b)=>(!a?1:!b?-1:a.localeCompare(b))):[""];
  const results=(id:string)=>(data.results??[]).filter(r=>r.category_id===id);
  return <>
   {!categoryId&&divisions.length>0&&<label>{kk?"Бөлім":"Раздел"}<select className="field" value={division} onChange={event=>{setDivision(event.target.value);setFilter(emptyBracketFilter);}}><option value="">{kk?"Барлығы":"Все"}</option>{divisions.map(item=><option key={item} value={item}>{divisionName(item)}</option>)}</select></label>}
@@ -47,8 +55,16 @@ export default function PublicEventList({id,title,data,kk,mode,categoryId}:{id:s
     {unconfirmed.length>0&&<button type="button" className="secondary" aria-expanded={!!pending[c.id]} onClick={()=>setPending(v=>({...v,[c.id]:!v[c.id]}))}>{pending[c.id]?(kk?"Расталмағандарды жасыру":"Скрыть неподтверждённых"):(kk?"Расталмағандарды көрсету":"Показать неподтверждённых")} · {unconfirmed.length}</button>}
    </section>;
   }):<>
+   {!categoryId&&divisionStarts.length>0&&<div className="muted">
+     {divisionStarts.filter(start=>!division||start.division===division).map(start=><p key={start.division}>
+       {divisionName(start.division)} · {tournamentDateRange(start.date,null,kk)}, {start.time}
+     </p>)}
+   </div>}
    {!formed.length&&<div className="empty-state">{kk?"Торлар әлі дайын емес. Қалыптастырылуын күтіңіз.":"Сетки ещё не готовы. Ожидайте формирования."}</div>}
-   {formed.map(c=><section className="form-card bracket-category-card" key={c.id}><div className="bracket-category-heading"><h2>{c.name}</h2><div className="bracket-category-actions">{categoryDone(group(c.id))&&<span className="status-pill">{kk?"Аяқталды":"Завершено"}</span>}<BracketShare title={title} groups={[{category:c,matches:group(c.id),results:results(c.id)}]} people={data.participants} url={`/tournaments/${id}/brackets/${c.id}`} kk={kk}/></div></div>{categoryId?<BracketView matches={group(c.id)} people={data.participants} kk={kk} roundRobin={c.format==="round_robin"} nextIds={next} results={results(c.id)}/>:<Link className="button-link" href={`/tournaments/${id}/brackets/${c.id}`}>{kk?"Торды ашу":"Открыть сетку"}</Link>}</section>)}
+   {days.map(day=><div key={day}>
+    {multiDay&&!categoryId&&<h2>{day?tournamentDateRange(day,null,kk):(kk?"Күні көрсетілмеген":"Дата уточняется")}</h2>}
+    {formed.filter(c=>!multiDay||categoryId||dayFor(c)===day).map(c=><section className="form-card bracket-category-card" key={c.id}><div className="bracket-category-heading"><h2>{c.name}</h2><div className="bracket-category-actions">{categoryDone(group(c.id))&&<span className="status-pill">{kk?"Аяқталды":"Завершено"}</span>}<BracketShare title={title} groups={[{category:c,matches:group(c.id),results:results(c.id)}]} people={data.participants} url={`/tournaments/${id}/brackets/${c.id}`} kk={kk}/></div></div>{categoryId?<BracketView matches={group(c.id)} people={data.participants} kk={kk} roundRobin={c.format==="round_robin"} nextIds={next} results={results(c.id)} showDate={multiDay}/>:<Link className="button-link" href={`/tournaments/${id}/brackets/${c.id}`}>{kk?"Торды ашу":"Открыть сетку"}</Link>}</section>)}
+   </div>)}
   </>}
  </>;
 }

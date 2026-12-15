@@ -361,3 +361,49 @@ test('category choices are limited by division and respect the configured weight
  assert.equal(eligibleCategories(categories,"5×5",13,42.6).length,0);
  assert.equal(eligibleCategories(categories,"5×5",14,42.4).length,0);
 });
+
+test('tournament dates and registration deadline use Astana time and keep one-day formatting',()=>{
+ const dates=load('lib/tournament-dates.ts',{});
+ assert.equal(dates.tournamentLocalInstant('2027-01-24T20:00'),'2027-01-24T15:00:00.000Z');
+ assert.equal(dates.tournamentLocalDateTime('2027-01-24T15:00:00.000Z'),'2027-01-24T20:00');
+ assert.equal(dates.tournamentDateRange('2027-01-24',null,false),'24.01.2027');
+ assert.match(dates.tournamentDateRange('2027-01-24','2027-01-25',false),/24.*25/);
+ assert.equal(dates.validTournamentDates('2027-01-24','2027-01-24',true),false);
+ assert.equal(dates.validTournamentDates('2027-01-24','2027-01-25',true),true);
+});
+
+test('planned section date is checked against a multi-day tournament before saving',async()=>{
+ const h=hooks(),calls=[];
+ try {
+  const mod=load('app/organizer/tournaments/[id]/schedule/schedule-client.tsx',{react:h.react,...locale,
+   './category-order':{__esModule:true,default:()=>null},
+   '@/components/action-feedback':{ActionScope:'scope',useActionFeedback:()=>({pending:false,error:'',run:fn=>fn()})},
+   '@/lib/supabase/client':{createClient:()=>({rpc:async(name,args)=>{calls.push({name,args});return {error:null}}})}});
+  const props={tournamentId:'event',startTime:'10:00',scheduledCount:5,timing:{duration:5,gap:0,rest:5},eventDate:'2027-01-24',eventEndDate:'2027-01-25',
+   divisionStarts:[{division:'no_gi',date:'2027-01-24',time:'12:30',saved:false}]};
+  const render=()=>h.render(()=>mod.default(props));
+  const setDate=(value)=>nodes(render(),'input').find(input=>input.props.type==='date').props.onChange({target:{value}});
+  const save=()=>nodes(render(),'button').find(button=>button.props.children==='Сохранить').props.onClick();
+  setDate('2027-01-26');await save();assert.equal(calls.length,0);
+  setDate('2027-01-25');await save();
+  assert.deepEqual(calls,[{name:'save_division_start',args:{p_tournament_id:'event',p_division:'no_gi',p_date:'2027-01-25',p_time:'12:30'}}]);
+ } finally {h.cleanup();}
+});
+
+test('public multi-day schedule shows section dates and groups published brackets by day',()=>{
+ const h=hooks();try {
+  const mod=load('components/public-event-list.tsx',{react:h.react,
+   '@/components/pending-link':{__esModule:true,default:'a'},
+   './bracket-filters':{__esModule:true,default:()=>null,emptyBracketFilter:{},filterCategories:rows=>rows,matchesAthleteFilter:()=>true},
+   './bracket-view':{__esModule:true,default:()=>null},'./bracket-share':{__esModule:true,default:()=>null}});
+  const props={id:'event',title:'Event',kk:false,mode:'brackets',multiDay:true,eventDate:'2099-01-24',
+   divisionStarts:[{division:'gi',date:'2099-01-24',time:'10:00'},{division:'no_gi',date:'2099-01-25',time:'12:30'}],
+   data:{categories:[{id:'a',name:'Gi Kids',division:'gi',published:true},{id:'b',name:'No-Gi Adults',division:'no_gi',published:true},{id:'hidden',name:'Hidden',division:'gi',published:false}],
+    participants:[],matches:[{id:'a',category_id:'a',status:'scheduled'},{id:'b',category_id:'b',status:'scheduled'},{id:'hidden',category_id:'hidden',status:'scheduled'}],
+    bout_minutes:5,bout_interval_minutes:0,athlete_rest_minutes:5}};
+  const tree=h.render(()=>mod.default(props));
+  assert.deepEqual(nodes(tree,'h2').map(n=>n.props.children),['24.01.2099','Gi · Gi Kids','25.01.2099','No-Gi · No-Gi Adults']);
+  const output=JSON.stringify(tree);
+  assert.ok(output.includes('12:30'));assert.ok(!nodes(tree,'h2').some(n=>n.props.children.includes('Hidden')));
+ }finally{h.cleanup()}
+});

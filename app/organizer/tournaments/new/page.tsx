@@ -1,4 +1,7 @@
 "use client";
+import TournamentDateFields, { type TournamentDateValues } from "@/components/tournament-date-fields";
+import { tournamentLocalInstant, validTournamentDates } from "@/lib/tournament-dates";
+
 import CategoryEntry from "@/components/category-entry";
 import { type CategoryInput, categoryKey } from "@/lib/bulk-categories";
 import { saveCategories } from "@/lib/save-categories";
@@ -24,7 +27,8 @@ export default function NewTournamentPage() {
 
   const router = useRouter();
   const [name, setName] = useState("");
-  const [details, setDetails] = useState({ date: "", city: "", venue: "", description: "", regulations: "" });
+  const [dates,setDates]=useState<TournamentDateValues>({date:"",endDate:"",multiDay:false,deadline:""});
+  const [details, setDetails] = useState({ city: "", venue: "", description: "", regulations: "" });
   const [sportSettings, setSportSettings] = useState<SportSettings>({ sport: "", divisions: [], victoryMethods: null });
   const [bracketFormat, setBracketFormat] = useState<"single_elimination" | "round_robin">("single_elimination");
   const [bronzeBout, setBronzeBout] = useState(true);
@@ -57,6 +61,12 @@ export default function NewTournamentPage() {
       setSaving(false);
       return;
     }
+    const deadline=tournamentLocalInstant(dates.deadline);
+    if(!validTournamentDates(dates.date,dates.endDate,dates.multiDay)||(publish&&!dates.date&&!deadline)||(publish&&deadline&&Date.parse(deadline)<=Date.now())){
+      setError(locale==="kk"?"Жарыс күндері мен өтінім қабылдау мерзімін тексеріңіз.":"Проверьте даты турнира и срок приёма заявок.");
+      setSaving(false);
+      return;
+    }
     if (posters.length > 5) {
       setError(L("Можно добавить максимум 5 афиш."));
       setSaving(false);
@@ -79,7 +89,7 @@ export default function NewTournamentPage() {
     }
 
     const slug = `${slugify(name) || "tournament"}-${Date.now().toString().slice(-6)}`;
-    const tournamentValues = { organizer_id: organizer.id, name: name.trim(), slug, date: details.date || null, city: details.city.trim() || null,
+    const tournamentValues = { organizer_id: organizer.id, name: name.trim(), slug, date: dates.date || null, end_date: dates.multiDay?dates.endDate:null, registration_deadline:deadline, city: details.city.trim() || null,
         venue: details.venue.trim() || null, description: details.description.trim() || null,
         regulations_text: details.regulations.trim() || null, sport: sportSettings.sport.trim() || null,
         divisions: sportSettings.divisions, division_descriptions: sportSettings.divisionDescriptions ?? {},
@@ -148,12 +158,12 @@ export default function NewTournamentPage() {
           <label>{L("\n            Название соревнования\n            ")}<input className="field" value={name} onChange={(e) => setName(e.target.value)} required />
           </label>
 
+          <TournamentDateFields values={dates} onChange={setDates}/>
           {([
-            ["date", "Дата", "Күні"],
             ["city", "Город", "Қала"],
             ["venue", "Адрес", "Мекенжай"],
           ] as const).map(([key, ruLabel, kkLabel]) => <label key={key}>{locale === "ru" ? ruLabel : kkLabel}
-            <input className="field" type={key === "date" ? "date" : "text"} value={details[key]}
+            <input className="field" type="text" value={details[key]}
               onChange={(event) => setDetails((current) => ({ ...current, [key]: event.target.value }))} />
           </label>)}
           <label>{locale === "ru" ? "Описание" : "Сипаттама"}

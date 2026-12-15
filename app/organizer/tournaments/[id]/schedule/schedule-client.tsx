@@ -12,7 +12,7 @@ import CategoryOrder, { type ScheduleCategory } from "./category-order";
 
 type DivisionStart = {division:Division;date:string;time:string;saved:boolean;dirty?:boolean};
 
-export default function ScheduleClient({tournamentId,startTime,scheduledCount,timing,divisionStarts=[],categories=[],savedCategoryOrder=[]}:{categories?:ScheduleCategory[];savedCategoryOrder?:string[];tournamentId:string;startTime:string;scheduledCount:number;divisionStarts?:DivisionStart[];timing:{duration:number;gap:number;rest:number}}){
+export default function ScheduleClient({tournamentId,startTime,scheduledCount,timing,eventDate,eventEndDate,divisionStarts=[],categories=[],savedCategoryOrder=[]}:{categories?:ScheduleCategory[];savedCategoryOrder?:string[];eventDate?:string|null;eventEndDate?:string|null;tournamentId:string;startTime:string;scheduledCount:number;divisionStarts?:DivisionStart[];timing:{duration:number;gap:number;rest:number}}){
  const L = (text: string) => uiText(locale, text);
 
  const locale = useLocale();
@@ -33,6 +33,9 @@ export default function ScheduleClient({tournamentId,startTime,scheduledCount,ti
  async function saveStart(){ return action.run(async () => { if(!validTime){setMessage(L("Укажите время от 00:00 до 23:59."));return}setSaving("time");setMessage("");const{error}=await s.rpc("save_tournament_schedule_start_time",{p_tournament_id:tournamentId,p_start_time:startTimeInput});if(!error)setTimeDirty(false);setMessage(error?error.message:locale==="kk"?"Басталу уақыты сақталды.":"Время начала сохранено.");setSaving(null) }); }
  async function saveDivision(start:DivisionStart) { return action.run(async()=>{
    if(!start.date||!start.time){setMessage(locale==="kk"?"Күн мен уақытты көрсетіңіз.":"Укажите дату и время.");return;}
+   if(eventDate&&(start.date<eventDate||start.date>(eventEndDate??eventDate))){
+     setMessage(locale==="kk"?"Бөлім күні жарыс күндерінің аралығында болуы керек.":"Дата раздела должна входить в даты турнира.");return;
+   }
    setSaving(start.division);setMessage("");
    const {error}=await s.rpc("save_division_start",{p_tournament_id:tournamentId,p_division:start.division,p_date:start.date,p_time:start.time});
    if(!error){
@@ -98,7 +101,7 @@ export default function ScheduleClient({tournamentId,startTime,scheduledCount,ti
      return <details className="filter-disclosure" key={start.division}>
      <summary>{divisionName(start.division)} <span className="muted">· {saved?`${date}, ${saved.time}`:locale==="kk"?"Жалпы басталу уақыты":"Общий старт"}{start.dirty&&(locale==="kk"?" · Сақталмаған өзгерістер":" · Есть несохранённые изменения")}</span></summary>
      <div className="form-grid">
-       <label>{locale==="kk"?"Басталу күні":"Дата старта"}<input className="field" type="date" disabled={!!saving} value={start.date} onChange={event=>editDivision(start.division,"date",event.target.value)}/></label>
+       <label>{locale==="kk"?"Басталу күні":"Дата старта"}<input className="field" type="date" min={eventDate??undefined} max={eventEndDate??eventDate??undefined} disabled={!!saving} value={start.date} onChange={event=>editDivision(start.division,"date",event.target.value)}/></label>
        <label>{locale==="kk"?"Басталу уақыты":"Время старта"}<input className="field" type="time" disabled={!!saving} value={start.time} onChange={event=>editDivision(start.division,"time",event.target.value)}/></label>
      </div>
      <button className="secondary" type="button" disabled={!!saving} onClick={()=>void saveDivision(start)}>{locale==="kk"?"Сақтау":"Сохранить"}</button>
