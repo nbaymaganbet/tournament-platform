@@ -1,4 +1,4 @@
-import { tournamentDateRange } from "@/lib/tournament-dates";
+import { tournamentDateRange, tournamentLocalDateTime } from "@/lib/tournament-dates";
 import PosterGallery from "@/components/poster-gallery";
 import LiveRefresh from "@/components/live-refresh";
 import { uiText } from "@/lib/ui-text";
@@ -66,7 +66,16 @@ export default async function Home() {
     .neq("status", "draft")
     .order("published_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false });
 
-  const orderedTournaments = (tournaments ?? []) as Tournament[];
+  const today = tournamentLocalDateTime(Date.now()).slice(0, 10);
+  const orderedTournaments = ((tournaments ?? []) as Tournament[]).sort((left, right) => {
+    const leftLastDay = left.end_date ?? left.date ?? today;
+    const rightLastDay = right.end_date ?? right.date ?? today;
+    const leftPast = leftLastDay < today;
+    const rightPast = rightLastDay < today;
+
+    if (leftPast !== rightPast) return leftPast ? 1 : -1;
+    return leftPast ? rightLastDay.localeCompare(leftLastDay) : 0;
+  });
 
   return (
     <main><LiveRefresh tables="tournaments" />
